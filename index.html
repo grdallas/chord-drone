@@ -181,17 +181,32 @@
 
         /* ── Chord List ─────────────────────────────────────────────────── */
         .chord-mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 0.9rem; }
-        .lib-note { font-size: 0.68rem; color: var(--ink-muted); font-style: italic; margin: 0 0 0.9rem; }
-        .lib-group { margin-bottom: 0.85rem; }
-        .lib-group-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--border); padding-bottom: 0.2rem; margin-bottom: 0.4rem; }
-        .lib-group-name { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-muted); font-weight: 700; }
-        .lib-group-btns { display: flex; gap: 0.6rem; }
-        .lib-group-btns button { background: none; border: none; padding: 0; font-family: var(--font-body); font-size: 0.65rem; color: var(--ink-muted); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-        .lib-group-btns button:hover { color: var(--ink); }
-        .lib-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: 0.35rem 0.6rem; }
-        .lib-checks .check-label { font-size: 0.82rem; }
-        .lib-checks .check-label:has(input:checked) { color: var(--ink); font-weight: 700; }
-        .lib-count { font-size: 0.72rem; color: var(--amber); font-weight: 700; margin: -0.3rem 0 0.8rem; }
+        .lib-note { font-size: 0.68rem; color: var(--ink-muted); font-style: italic; margin: 0 0 0.6rem; }
+        .lib-group { display: grid; grid-template-columns: 6.2rem 1fr; gap: 0.6rem; align-items: start; padding: 0.5rem 0; border-top: 1px solid var(--border); }
+        .lib-group:last-child { border-bottom: 1px solid var(--border); }
+        #listView { margin-bottom: 1.2rem; }
+        .lib-head { background: none; border: none; padding: 0.35rem 0 0; text-align: left; cursor: pointer; font-family: var(--font-body); }
+        .lib-name { display: block; font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--amber); font-weight: 700; }
+        .lib-sum { display: block; font-size: 0.68rem; color: var(--ink-muted); margin-top: 0.2rem; }
+        .lib-head:hover .lib-sum { color: var(--ink); }
+        .lib-group.folded { grid-template-columns: 1fr; }
+        .lib-group.folded .lib-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; padding: 0.15rem 0; width: 100%; }
+        .lib-group.folded .lib-sum { margin: 0; text-align: right; }
+        .lib-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: 0.3rem; }
+        .lib-tile { padding: 0.45rem 0.3rem; white-space: nowrap; background: none; border: 1px solid var(--border); border-radius: 0; font-family: var(--font-body); font-size: 0.85rem; color: var(--ink-light); cursor: pointer; transition: all 0.12s; }
+        .lib-tile:hover { border-color: var(--ink); background: var(--paper-dark); }
+        .lib-tile.on { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 700; }
+        .lib-tile:focus-visible, .lib-head:focus-visible, .lib-quick button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+        .lib-quick { display: flex; gap: 0.6rem; margin-top: 0.35rem; }
+        .lib-quick button { background: none; border: none; padding: 0; font-family: var(--font-body); font-size: 0.65rem; color: var(--ink-muted); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+        .lib-quick button:hover { color: var(--ink); }
+        @media (max-width: 480px) {
+            .lib-group:not(.folded) { grid-template-columns: 1fr; gap: 0.35rem; }
+            .lib-group:not(.folded) .lib-head { display: flex; align-items: baseline; gap: 0.6rem; padding-top: 0; }
+            .lib-group:not(.folded) .lib-sum { margin: 0; }
+            .lib-group:not(.folded) .lib-group-side { display: flex; justify-content: space-between; align-items: baseline; }
+            .lib-group:not(.folded) .lib-quick { margin-top: 0; }
+        }
 
         /* ── Root Key Grid ──────────────────────────────────────────────── */
         .root-grid {
@@ -737,8 +752,7 @@
             <button type="button" class="sound-btn chord-mode-btn" data-mode="mix">Mix &amp; Match</button>
         </div>
         <div id="listView">
-            <div class="lib-note">Check every chord you want. Only those come up, on the roots picked above.</div>
-            <div class="lib-count" id="libCount"></div>
+            <div class="lib-note">Tap every chord you want. Only those come up, on the roots picked above.</div>
             <div id="libGroups"></div>
         </div>
         <div id="mixView" hidden>
@@ -1429,7 +1443,7 @@
     // ══════════════════════════════════════════════════════════════════════
     const CHORD_LIBRARY = [
         { group: 'Triads', chords: [
-            { n: '', i: [0,4,7], name: 'major' }, { n: 'm', i: [0,3,7], name: 'minor' },
+            { n: '', l: 'maj', i: [0,4,7], name: 'major' }, { n: 'm', i: [0,3,7], name: 'minor' },
             { n: '\u00b0', i: [0,3,6], name: 'diminished' }, { n: '+', i: [0,4,8], name: 'augmented' },
             { n: 'sus2', i: [0,2,7] }, { n: 'sus4', i: [0,5,7] } ] },
         { group: 'Sixths & Add9', chords: [
@@ -1466,16 +1480,18 @@
     const CHORD_LIST_KEY = 'chordDrone_chordList';
     let droneChordMode = 'list';                         // 'list' | 'mix'
     let droneListPicks = new Set(['maj7', 'm7', '7']);
+    let droneListOpen = new Set(['Triads', 'Sevenths']);  // groups shown unfolded
     try {
         const saved = JSON.parse(localStorage.getItem(CHORD_LIST_KEY));
         if (saved) {
             if (saved.mode === 'mix' || saved.mode === 'list') droneChordMode = saved.mode;
             const picks = (saved.picks || []).filter(n => CHORD_LIBRARY_ALL.some(c => c.n === n));
             if (picks.length) droneListPicks = new Set(picks);
+            if (Array.isArray(saved.open)) droneListOpen = new Set(saved.open);
         }
     } catch (e) {}
     function droneSaveChordList() {
-        try { localStorage.setItem(CHORD_LIST_KEY, JSON.stringify({ mode: droneChordMode, picks: [...droneListPicks] })); } catch (e) {}
+        try { localStorage.setItem(CHORD_LIST_KEY, JSON.stringify({ mode: droneChordMode, picks: [...droneListPicks], open: [...droneListOpen] })); } catch (e) {}
     }
     function droneListPool() {
         const pool = CHORD_LIBRARY_ALL.filter(c => droneListPicks.has(c.n));
@@ -2120,23 +2136,25 @@
     // ── Chord List view ──
     const escHtml = t => t.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     function droneRenderChordList() {
-        document.getElementById('libGroups').innerHTML = CHORD_LIBRARY.map((g, gi) => `
-            <div class="lib-group">
-                <div class="lib-group-head">
-                    <span class="lib-group-name">${escHtml(g.group)}</span>
-                    <span class="lib-group-btns"><button type="button" data-lib-all="${gi}">All</button><button type="button" data-lib-none="${gi}">None</button></span>
-                </div>
-                <div class="lib-checks">${g.chords.map(c => `<label class="check-label"${c.name ? ` title="${c.name}"` : ''}><input type="checkbox" class="lib-check" value="${escHtml(c.n)}"${droneListPicks.has(c.n) ? ' checked' : ''}><span>C${escHtml(c.n)}</span></label>`).join('')}</div>
-            </div>`).join('');
-        droneUpdateListCount();
-    }
-    function droneUpdateListCount() {
-        const n = droneListPicks.size;
-        document.getElementById('libCount').textContent = n === 1 ? '1 chord checked: it plays every time' : n + ' chords checked';
+        const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('#libGroups') ? document.activeElement.dataset.focusKey : null;
+        document.getElementById('libGroups').innerHTML = CHORD_LIBRARY.map((g, gi) => {
+            const open = droneListOpen.has(g.group);
+            const picked = g.chords.filter(c => droneListPicks.has(c.n));
+            const label = c => escHtml(c.l || c.n);
+            const sum = open
+                ? (picked.length ? picked.length + ' of ' + g.chords.length : 'none') + ' \u25be'
+                : (picked.length ? picked.map(label).join(' \u00b7 ') : 'none') + ' \u25b8';
+            const head = `<button type="button" class="lib-head" data-lib-fold="${gi}" data-focus-key="fold${gi}" aria-expanded="${open}"><span class="lib-name">${escHtml(g.group)}</span><span class="lib-sum">${sum}</span></button>`;
+            if (!open) return `<div class="lib-group folded">${head}</div>`;
+            return `<div class="lib-group">
+                <div class="lib-group-side">${head}<div class="lib-quick"><button type="button" data-lib-all="${gi}" data-focus-key="all${gi}">All</button><button type="button" data-lib-none="${gi}" data-focus-key="none${gi}">None</button></div></div>
+                <div class="lib-tiles">${g.chords.map(c => `<button type="button" class="lib-tile${droneListPicks.has(c.n) ? ' on' : ''}" data-chord="${escHtml(c.n)}" data-focus-key="c${escHtml(c.n)}" aria-pressed="${droneListPicks.has(c.n)}"${c.name ? ` title="${c.name}"` : ''}>${label(c)}</button>`).join('')}</div>
+            </div>`;
+        }).join('');
+        if (focused) { const el = [...document.querySelectorAll('#libGroups [data-focus-key]')].find(b => b.dataset.focusKey === focused); if (el) el.focus(); }
     }
     function droneSyncListChecks() {
-        document.querySelectorAll('.lib-check').forEach(cb => { cb.checked = droneListPicks.has(cb.value); });
-        droneUpdateListCount();
+        droneRenderChordList();
     }
     // A chord picked for "next" is drawn ahead of time; redraw it when the
     // list changes so the next chord already follows the new picks. Skipped in
@@ -2165,14 +2183,23 @@
     document.querySelectorAll('.chord-mode-btn').forEach(b => {
         b.onclick = () => { if (droneChordMode !== b.dataset.mode) { droneForcedTypes = null; setChordMode(b.dataset.mode); droneRefreshLookahead(); } };
     });
-    document.getElementById('libGroups').addEventListener('change', e => {
-        if (!e.target.classList.contains('lib-check')) return;
-        const next = new Set(droneListPicks);
-        e.target.checked ? next.add(e.target.value) : next.delete(e.target.value);
-        droneSetListPicks(next);
-    });
     document.getElementById('libGroups').addEventListener('click', e => {
-        const all = e.target.dataset.libAll, none = e.target.dataset.libNone;
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        if (btn.dataset.chord !== undefined) {
+            const next = new Set(droneListPicks);
+            next.has(btn.dataset.chord) ? next.delete(btn.dataset.chord) : next.add(btn.dataset.chord);
+            droneSetListPicks(next);
+            return;
+        }
+        if (btn.dataset.libFold !== undefined) {
+            const name = CHORD_LIBRARY[+btn.dataset.libFold].group;
+            droneListOpen.has(name) ? droneListOpen.delete(name) : droneListOpen.add(name);
+            droneRenderChordList();
+            droneSaveChordList();
+            return;
+        }
+        const all = btn.dataset.libAll, none = btn.dataset.libNone;
         if (all === undefined && none === undefined) return;
         const g = CHORD_LIBRARY[+(all ?? none)];
         const next = new Set(droneListPicks);
