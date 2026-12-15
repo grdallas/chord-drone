@@ -179,6 +179,20 @@
             gap: 0.35rem 0.9rem;
         }
 
+        /* ── Chord List ─────────────────────────────────────────────────── */
+        .chord-mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 0.9rem; }
+        .lib-note { font-size: 0.68rem; color: var(--ink-muted); font-style: italic; margin: 0 0 0.9rem; }
+        .lib-group { margin-bottom: 0.85rem; }
+        .lib-group-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--border); padding-bottom: 0.2rem; margin-bottom: 0.4rem; }
+        .lib-group-name { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-muted); font-weight: 700; }
+        .lib-group-btns { display: flex; gap: 0.6rem; }
+        .lib-group-btns button { background: none; border: none; padding: 0; font-family: var(--font-body); font-size: 0.65rem; color: var(--ink-muted); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+        .lib-group-btns button:hover { color: var(--ink); }
+        .lib-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr)); gap: 0.35rem 0.6rem; }
+        .lib-checks .check-label { font-size: 0.82rem; }
+        .lib-checks .check-label:has(input:checked) { color: var(--ink); font-weight: 700; }
+        .lib-count { font-size: 0.72rem; color: var(--amber); font-weight: 700; margin: -0.3rem 0 0.8rem; }
+
         /* ── Root Key Grid ──────────────────────────────────────────────── */
         .root-grid {
             display: grid;
@@ -717,6 +731,17 @@
                 <button class="circle-btn resolve-btn" id="resolveMinorBtn">Resolve Dominants &#8594; Minor</button>
             </div>
         </div>
+        <label class="section-label">Chords</label>
+        <div class="chord-mode-grid" id="chordModeGrid">
+            <button type="button" class="sound-btn chord-mode-btn active" data-mode="list">Chord List</button>
+            <button type="button" class="sound-btn chord-mode-btn" data-mode="mix">Mix &amp; Match</button>
+        </div>
+        <div id="listView">
+            <div class="lib-note">Check every chord you want. Only those come up, on the roots picked above.</div>
+            <div class="lib-count" id="libCount"></div>
+            <div id="libGroups"></div>
+        </div>
+        <div id="mixView" hidden>
         <div style="font-size:0.68rem;color:var(--ink-muted);font-style:italic;margin:0 0 0.9rem;">Check as many boxes as you like across Triad, Seventh/Sixth, and Tensions below — each one adds to the pool of chord qualities that can come up (root still comes from the Roots section above). Check just one triad and one seventh and it'll always play that same quality; check more and it'll vary each time.</div>
         <div class="control-group">
             <label class="section-label">Triad</label>
@@ -774,6 +799,7 @@
                 <input type="checkbox" id="alwaysTensionToggle" checked>
                 <span>Always include a checked tension (uncheck for occasional plain chords instead)</span>
             </label>
+        </div>
         </div>
         <div class="control-group">
             <div class="range-row">
@@ -1395,6 +1421,68 @@
     const droneFreq = s => 130.81*Math.pow(2,s/12);
 
     // ══════════════════════════════════════════════════════════════════════
+    // CHORD LIST: the player checks exact chord symbols and only those come
+    // up. n = symbol suffix after the root, i = intervals above the root
+    // (tensions written above the octave so they stack in the right order).
+    // The older Mix & Match view (triad + 7th + tensions combined) is kept
+    // as the other mode.
+    // ══════════════════════════════════════════════════════════════════════
+    const CHORD_LIBRARY = [
+        { group: 'Triads', chords: [
+            { n: '', i: [0,4,7], name: 'major' }, { n: 'm', i: [0,3,7], name: 'minor' },
+            { n: '\u00b0', i: [0,3,6], name: 'diminished' }, { n: '+', i: [0,4,8], name: 'augmented' },
+            { n: 'sus2', i: [0,2,7] }, { n: 'sus4', i: [0,5,7] } ] },
+        { group: 'Sixths & Add9', chords: [
+            { n: '6', i: [0,4,7,9] }, { n: 'm6', i: [0,3,7,9] },
+            { n: '6/9', i: [0,4,7,9,14] }, { n: 'm6/9', i: [0,3,7,9,14] },
+            { n: 'add9', i: [0,4,7,14] }, { n: 'm(add9)', i: [0,3,7,14] } ] },
+        { group: 'Sevenths', chords: [
+            { n: 'maj7', i: [0,4,7,11] }, { n: 'm7', i: [0,3,7,10] }, { n: '7', i: [0,4,7,10] },
+            { n: 'm7\u266d5', i: [0,3,6,10] }, { n: '\u00b07', i: [0,3,6,9] }, { n: 'm(maj7)', i: [0,3,7,11] },
+            { n: '7sus4', i: [0,5,7,10] }, { n: 'maj7\u266f5', i: [0,4,8,11] },
+            { n: '7\u266f5', i: [0,4,8,10] }, { n: '7\u266d5', i: [0,4,6,10] } ] },
+        { group: 'Ninths', chords: [
+            { n: 'maj9', i: [0,4,7,11,14] }, { n: 'm9', i: [0,3,7,10,14] }, { n: '9', i: [0,4,7,10,14] },
+            { n: 'm9\u266d5', i: [0,3,6,10,14] }, { n: 'm(maj9)', i: [0,3,7,11,14] }, { n: '9sus4', i: [0,5,7,10,14] } ] },
+        { group: 'Elevenths', chords: [
+            { n: 'maj7\u266f11', i: [0,4,7,11,18] }, { n: 'maj9\u266f11', i: [0,4,7,11,14,18] },
+            { n: 'm11', i: [0,3,7,10,14,17] }, { n: 'm11\u266d5', i: [0,3,6,10,17] },
+            { n: '7\u266f11', i: [0,4,7,10,18] }, { n: '9\u266f11', i: [0,4,7,10,14,18] } ] },
+        { group: 'Thirteenths', chords: [
+            { n: 'maj13', i: [0,4,7,11,14,21] }, { n: 'm13', i: [0,3,7,10,14,21] }, { n: '13', i: [0,4,7,10,14,21] },
+            { n: '13sus4', i: [0,5,7,10,14,21] }, { n: '13\u266f11', i: [0,4,10,14,18,21] } ] },
+        { group: 'Altered Dominants', chords: [
+            { n: '7\u266d9', i: [0,4,7,10,13] }, { n: '7\u266f9', i: [0,4,7,10,15] },
+            { n: '7\u266d13', i: [0,4,10,20] }, { n: '7\u266d9\u266d13', i: [0,4,10,13,20] },
+            { n: '13\u266d9', i: [0,4,10,13,21] }, { n: '7alt', i: [0,4,10,15,20] } ] },
+    ];
+    const CHORD_LIBRARY_ALL = CHORD_LIBRARY.flatMap(g => g.chords);
+    // The 18 names a session's ?chord= / ?chords= can pin, as they appear in this list.
+    const DRONE_TYPE_TO_LIBRARY = {
+        'maj7': 'maj7', 'maj9': 'maj9', 'maj7#11': 'maj7\u266f11', '6/9': '6/9', 'min7': 'm7', 'min9': 'm9',
+        'min11': 'm11', '7': '7', '9': '9', '13': '13', '7#11': '7\u266f11', '7b9': '7\u266d9', '7#9': '7\u266f9',
+        '7alt': '7alt', '7b5': '7\u266d5', 'min7b5': 'm7\u266d5', 'dim7': '\u00b07',
+    };
+    const CHORD_LIST_KEY = 'chordDrone_chordList';
+    let droneChordMode = 'list';                         // 'list' | 'mix'
+    let droneListPicks = new Set(['maj7', 'm7', '7']);
+    try {
+        const saved = JSON.parse(localStorage.getItem(CHORD_LIST_KEY));
+        if (saved) {
+            if (saved.mode === 'mix' || saved.mode === 'list') droneChordMode = saved.mode;
+            const picks = (saved.picks || []).filter(n => CHORD_LIBRARY_ALL.some(c => c.n === n));
+            if (picks.length) droneListPicks = new Set(picks);
+        }
+    } catch (e) {}
+    function droneSaveChordList() {
+        try { localStorage.setItem(CHORD_LIST_KEY, JSON.stringify({ mode: droneChordMode, picks: [...droneListPicks] })); } catch (e) {}
+    }
+    function droneListPool() {
+        const pool = CHORD_LIBRARY_ALL.filter(c => droneListPicks.has(c.n));
+        return pool.length ? pool : CHORD_LIBRARY_ALL.filter(c => c.n === 'maj7');
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
     // NEW COMBINATORIAL CHORD SYSTEM (manual/random mode only)
     // The fixed droneTypes above are left untouched and still drive the
     // URL-param-locked embedded path (droneForcedTypes) — this new system
@@ -1716,11 +1804,12 @@
 
     function droneGen() {
         if (droneResolveMode) return droneGenResolve();
-        return droneForcedTypes ? droneGenFixed() : droneGenNew();
+        if (droneForcedTypes) return droneGenFixed();
+        return droneChordMode === 'list' ? droneGenFixed(droneListPool()) : droneGenNew();
     }
 
-    function droneGenFixed() {
-        const avail = droneForcedTypes ? droneForcedTypes : droneTypes.filter(t=>droneEnabled.has(t.c));
+    function droneGenFixed(listPool) {
+        const avail = listPool || (droneForcedTypes ? droneForcedTypes : droneTypes.filter(t=>droneEnabled.has(t.c)));
         if (!avail.length){droneEnabled.add('major');return droneGenFixed();}
         let r;
         if (droneCircleMode) {
@@ -1740,12 +1829,13 @@
             r = dronePickRoot(availRoots);
         }
         let pool = avail;
-        if (droneForcedTypes && avail.length > 1) {
+        const noRepeat = !!(listPool || droneForcedTypes);
+        if (noRepeat && avail.length > 1) {
             const others = avail.filter(x => x.n !== droneLastFixedName);
             if (others.length) pool = others;
         }
         const t=pool[~~(Math.random()*pool.length)];
-        if (droneForcedTypes) droneLastFixedName = t.n;
+        if (noRepeat) droneLastFixedName = t.n;
         const ro=droneRoots.indexOf(r);
 
         // Sort chord tones ascending and stack them in register order.
@@ -2027,14 +2117,78 @@
     // from a pinned chord (if one was set via ?chord=) — drop the lock so
     // generation immediately reflects what's actually checked, rather than
     // silently ignoring the change like before.
+    // ── Chord List view ──
+    const escHtml = t => t.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    function droneRenderChordList() {
+        document.getElementById('libGroups').innerHTML = CHORD_LIBRARY.map((g, gi) => `
+            <div class="lib-group">
+                <div class="lib-group-head">
+                    <span class="lib-group-name">${escHtml(g.group)}</span>
+                    <span class="lib-group-btns"><button type="button" data-lib-all="${gi}">All</button><button type="button" data-lib-none="${gi}">None</button></span>
+                </div>
+                <div class="lib-checks">${g.chords.map(c => `<label class="check-label"${c.name ? ` title="${c.name}"` : ''}><input type="checkbox" class="lib-check" value="${escHtml(c.n)}"${droneListPicks.has(c.n) ? ' checked' : ''}><span>C${escHtml(c.n)}</span></label>`).join('')}</div>
+            </div>`).join('');
+        droneUpdateListCount();
+    }
+    function droneUpdateListCount() {
+        const n = droneListPicks.size;
+        document.getElementById('libCount').textContent = n === 1 ? '1 chord checked: it plays every time' : n + ' chords checked';
+    }
+    function droneSyncListChecks() {
+        document.querySelectorAll('.lib-check').forEach(cb => { cb.checked = droneListPicks.has(cb.value); });
+        droneUpdateListCount();
+    }
+    // A chord picked for "next" is drawn ahead of time; redraw it when the
+    // list changes so the next chord already follows the new picks. Skipped in
+    // circle/step/resolve modes, where drawing again would skip a root.
+    function droneRefreshLookahead() {
+        if (!dronePlaying || droneCircleMode || droneStepMode || droneResolveMode) return;
+        droneNextChord = droneGen();
+        droneUpdateDisplay();
+    }
+    function droneSetListPicks(next) {
+        if (!next.size) { droneSyncListChecks(); droneShowToast('Keep at least one chord checked'); return; }
+        droneListPicks = next;
+        droneForcedTypes = null;
+        droneSyncListChecks();
+        droneSaveChordList();
+        droneRefreshLookahead();
+    }
+    function setChordMode(mode) {
+        droneChordMode = mode;
+        document.querySelectorAll('.chord-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+        document.getElementById('listView').hidden = mode !== 'list';
+        document.getElementById('mixView').hidden = mode !== 'mix';
+        droneSaveChordList();
+    }
+    droneRenderChordList();
+    document.querySelectorAll('.chord-mode-btn').forEach(b => {
+        b.onclick = () => { if (droneChordMode !== b.dataset.mode) { droneForcedTypes = null; setChordMode(b.dataset.mode); droneRefreshLookahead(); } };
+    });
+    document.getElementById('libGroups').addEventListener('change', e => {
+        if (!e.target.classList.contains('lib-check')) return;
+        const next = new Set(droneListPicks);
+        e.target.checked ? next.add(e.target.value) : next.delete(e.target.value);
+        droneSetListPicks(next);
+    });
+    document.getElementById('libGroups').addEventListener('click', e => {
+        const all = e.target.dataset.libAll, none = e.target.dataset.libNone;
+        if (all === undefined && none === undefined) return;
+        const g = CHORD_LIBRARY[+(all ?? none)];
+        const next = new Set(droneListPicks);
+        g.chords.forEach(c => all !== undefined ? next.add(c.n) : next.delete(c.n));
+        droneSetListPicks(next);
+    });
+    setChordMode(droneChordMode);
+
     document.querySelectorAll('.shape-check').forEach(cb=>{
-        cb.onchange=e=>{ droneForcedTypes=null; e.target.checked?droneEnabledShapes.add(e.target.value):droneEnabledShapes.delete(e.target.value); };
+        cb.onchange=e=>{ droneForcedTypes=null; e.target.checked?droneEnabledShapes.add(e.target.value):droneEnabledShapes.delete(e.target.value); droneRefreshLookahead(); };
     });
     document.querySelectorAll('.seventh-check').forEach(cb=>{
-        cb.onchange=e=>{ droneForcedTypes=null; e.target.checked?droneEnabledSevenths.add(e.target.value):droneEnabledSevenths.delete(e.target.value); };
+        cb.onchange=e=>{ droneForcedTypes=null; e.target.checked?droneEnabledSevenths.add(e.target.value):droneEnabledSevenths.delete(e.target.value); droneRefreshLookahead(); };
     });
     document.querySelectorAll('.tension-check').forEach(cb=>{
-        cb.onchange=e=>{ droneForcedTypes=null; e.target.checked?droneEnabledTensions.add(e.target.value):droneEnabledTensions.delete(e.target.value); };
+        cb.onchange=e=>{ droneForcedTypes=null; e.target.checked?droneEnabledTensions.add(e.target.value):droneEnabledTensions.delete(e.target.value); droneRefreshLookahead(); };
     });
 
     document.getElementById('droneStartBtn').onclick=()=>{
@@ -2317,6 +2471,9 @@
 
         droneEnabledTensions = tensionIds;
         document.querySelectorAll('.tension-check').forEach(cb => { cb.checked = tensionIds.has(cb.value); });
+
+        const listNames = [].concat(chordNames).map(n => DRONE_TYPE_TO_LIBRARY[n]).filter(Boolean);
+        if (listNames.length) { droneListPicks = new Set(listNames); droneSyncListChecks(); }
     }
 
     // ── Practice Ideas: one-click presets ──────────────────────────────────
@@ -2333,6 +2490,7 @@
         dronePresetToastTimer = setTimeout(() => el.classList.remove('show'), 2400);
     }
     function droneApplyPreset(preset, label) {
+        if (preset.shapes || preset.sevenths || preset.tensions) setChordMode('mix');
         if (preset.shapes) {
             droneEnabledShapes = new Set(preset.shapes);
             document.querySelectorAll('.shape-check').forEach(cb => { cb.checked = preset.shapes.includes(cb.value); });
